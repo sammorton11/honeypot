@@ -24,12 +24,16 @@ services:
 
   api:
     networks:
+        - default
         - honeynet
     build:
       context: .
       dockerfile: api/Dockerfile
     environment:
       DATABASE_URL: ${DATABASE_URL}
+      API_SECRET_KEY: ${API_SECRET_KEY}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      ALLOWED_EMAIL: ${ALLOWED_EMAIL}
     depends_on:
       db:
         condition: service_healthy
@@ -59,7 +63,7 @@ services:
       - "80:80"
     volumes:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./frontend:/usr/share/nginx/html:ro
+      - ./honeypot-frontend/dist:/usr/share/nginx/html:ro
     depends_on:
       - api
     restart: unless-stopped

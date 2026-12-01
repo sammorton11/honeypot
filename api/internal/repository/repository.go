@@ -12,6 +12,7 @@ import (
 )
 
 type AttemptStoreInterface interface {
+	Health(ctx context.Context) error
 	GetByID(ctx context.Context, id int) (models.Attempt, error)
 	GetAll(ctx context.Context) ([]models.Attempt, error)
 	Update(ctx context.Context, id int) error
@@ -29,14 +30,16 @@ func NewAttemptStore(ctx context.Context) (*AttemptStore, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &AttemptStore{
-		db: db,
-	}, nil
+	return &AttemptStore{db: db}, nil
+}
+
+func (s *AttemptStore) Health(ctx context.Context) error {
+	return s.db.Ping(ctx)
 }
 
 func (s *AttemptStore) Insert(ctx context.Context, attempt models.Attempt) error {
-	query := `INSERT INTO attempts (address, network, message) VALUES ($1, $2, $3)`
-	_, err := s.db.Exec(ctx, query, attempt.Address, attempt.Network, attempt.Message)
+	query := `INSERT INTO attempts (address, network, message, country, city) VALUES ($1, $2, $3, $4, $5)`
+	_, err := s.db.Exec(ctx, query, attempt.Address, attempt.Network, attempt.Message, attempt.Country, attempt.City)
 	if err != nil {
 		log.Println("Attempt Store: \nAttempt: ", attempt)
 		log.Println(err)
@@ -45,63 +48,51 @@ func (s *AttemptStore) Insert(ctx context.Context, attempt models.Attempt) error
 	return nil
 }
 
-func (s *AttemptStore) Update(ctx context.Context,id int) error {
+func (s *AttemptStore) Update(ctx context.Context, id int) error {
 	log.Println("Not implemented")
 	return nil
 }
 
 func (s *AttemptStore) GetByID(ctx context.Context, id int) (models.Attempt, error) {
-	query := `SELECT address, network, message FROM attempts WHERE id = $1`
+	query := `SELECT id, address, network, message, country, city, created_at FROM attempts WHERE id = $1`
 	row := s.db.QueryRow(ctx, query, id)
 
-	var attempt models.Attempt
-	err := row.Scan(&attempt.Address, &attempt.Network, &attempt.Message)
+	var a models.Attempt
+	err := row.Scan(&a.ID, &a.Address, &a.Network, &a.Message, &a.Country, &a.City, &a.CreatedAt)
 	if err != nil {
 		if err == pgx.ErrNoRows {
-			return models.Attempt{}, fmt.Errorf("attempt not found %d\n", id)
+			return models.Attempt{}, fmt.Errorf("attempt not found: %d", id)
 		}
 		return models.Attempt{}, err
 	}
-	return attempt, nil
+	return a, nil
 }
 
 func (s *AttemptStore) GetAll(ctx context.Context) ([]models.Attempt, error) {
-	// select all attempts query
-	query := `SELECT address, network, message FROM attempts`
+	query := `SELECT id, address, network, message, country, city, created_at FROM attempts ORDER BY created_at DESC`
 	rows, err := s.db.Query(ctx, query)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	var attempts []models.Attempt
+	attempts := make([]models.Attempt, 0)
 	for rows.Next() {
-		var address, network, message string
-		err := rows.Scan(&address, &network, &message)
-		if err != nil {
+		var a models.Attempt
+		if err := rows.Scan(&a.ID, &a.Address, &a.Network, &a.Message, &a.Country, &a.City, &a.CreatedAt); err != nil {
 			return nil, err
 		}
-
-		attempt := models.Attempt{
-			Address: address,
-			Network: network,
-			Message: message,
-		}
-		attempts = append(attempts, attempt)
+		attempts = append(attempts, a)
 	}
-
 	return attempts, nil
 }
 
 func (s *AttemptStore) DeleteAll(ctx context.Context) error {
-	query := `DELETE FROM attempts`
-	_, err := s.db.Exec(ctx, query)
+	_, err := s.db.Exec(ctx, `DELETE FROM attempts`)
 	return err
 }
 
 func (s *AttemptStore) DeleteByID(ctx context.Context, id int) error {
-		query := `DELETE FROM attempts WHERE id = $1`
-	_, err := s.db.Exec(ctx, query, id)
+	_, err := s.db.Exec(ctx, `DELETE FROM attempts WHERE id = $1`, id)
 	return err
 }
-
