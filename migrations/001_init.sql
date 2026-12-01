@@ -3,6 +3,8 @@ CREATE TABLE IF NOT EXISTS attempts (
     address TEXT NOT NULL,
     network TEXT NOT NULL,
     message TEXT,
+    country TEXT NOT NULL DEFAULT '',
+    city TEXT NOT NULL DEFAULT '',
     created_at TIMESTAMP DEFAULT NOW()
 );
 

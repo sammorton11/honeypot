@@ -12,43 +12,55 @@ import (
 	"time"
 )
 
+var httpClient = &http.Client{Timeout: 5 * time.Second}
+
 type Attempt struct {
 	Address string `json:"address"`
 	Network string `json:"network"`
 	Message string `json:"message"`
 }
 
-var DOCKER_URL = fmt.Sprintf("%s%s", os.Getenv("API_URL"), "/api/attempt")
-const DEV_URL = "http://localhost:8080/api/attempt"
-
 func main() {
+	apiUrl := os.Getenv("API_URL")
+	if apiUrl == "" {
+		log.Fatal("API url env variable must be set")
+	}
+	apiUrl = strings.TrimSuffix(apiUrl, "/")
+	url := fmt.Sprintf("%s/api/attempt", apiUrl)
+
 	listener, err := net.Listen("tcp", ":2222")
 	if err != nil {
 		log.Fatal(err)
 	}
-
 	fmt.Println("honeypot listening on :2222")
 	fmt.Println("try: nc localhost 2222")
+
+
+	var semaphore = make(chan struct{}, 100) // max 100 concurrent connection at a time
 
 	// Forever loop that creates tcp connections with clients
 	for {
 		c, err := listener.Accept()
 		if err != nil {
 			log.Println("Error accepting connection", err)
+			continue
 		}
 
 		clientAddress := c.RemoteAddr().String()
 		clientNetworkType := c.RemoteAddr().Network()
 
 		// fake SSH banner to bait attackers
-		n, err := c.Write([]byte("SSH-2.0-OpenSSH_7.4\r\n"))
+		_, err = c.Write([]byte("SSH-2.0-OpenSSH_7.4\r\n"))
 		if err != nil {
 			log.Println(fmt.Errorf("Error writing banner to connection: %w\n", err))
 		}
-		fmt.Printf("wrote %d bytes\n", n)
 
 		// launch connections in a go routine -- so we can have more than one connection
-		go handleConnection(c, clientAddress, clientNetworkType)
+		semaphore <- struct {}{}
+		go func() {
+			defer func() { <-semaphore }()
+			handleConnection(c, clientAddress, clientNetworkType, url)
+		}()
 	}
 }
 
@@ -72,16 +84,19 @@ func sanitizeMessage(message []byte) string {
 	}, string(message))
 }
 
-func handleConnection(c net.Conn, userAddr, userNetwork string) {
+
+func handleConnection(c net.Conn, userAddr, userNetwork, url string) {
 	// buffer to read whatever they send (login attempts, etc)
 	buf := make([]byte, 1024)
-	c.SetDeadline(time.Now().Add(5 * time.Second)) // set a dead line for reads/writes
 
 	for {
+		// Only drop them if they idle for more than 5 seconds without sending data
+		c.SetReadDeadline(time.Now().Add(5 * time.Second))
+
 		// read data from the connection into the buffer
 		n, err := c.Read(buf)
 		if err != nil {
-			fmt.Println("Error reading from connection: ", err)
+			log.Println("Connection dropped or idled out: ", err)
 			break
 		}
 
@@ -91,8 +106,6 @@ func handleConnection(c net.Conn, userAddr, userNetwork string) {
 		// Remove any '\n' or '\r' to prevent log injections
 		safeMessage := sanitizeMessage(message)
 
-		// TODO: convertAddressToCountry -- or could do this on the frontend
-
 		// Package data into an object
 		attempt := Attempt{
 			Address: userAddr,
@@ -101,11 +114,14 @@ func handleConnection(c net.Conn, userAddr, userNetwork string) {
 		}
 
 		// Send to proxy server to store in db
-		err = sendAttempt(attempt, DOCKER_URL)
+		err = sendAttempt(attempt, url)
 		if err != nil {
 			log.Println(fmt.Errorf("Error closing response body %w\n", err))
 			return
 		}
+
+		// Clear the timeout so the tarpit can hold them without disconnecting
+		c.SetDeadline(time.Time{})
 
 		// Trap the attacker in a tarpit
 		tarpit(c)
@@ -122,11 +138,11 @@ func sendAttempt(attempt Attempt, postUrl string) error {
 	// Serialize
 	jsonData, err := json.Marshal(attempt)
 	if err != nil {
-		fmt.Println("Error marshaling attempt to rest server", err)
+		return err
 	}
 
 	// Send over the wire to proxy server to store in db
-	req, err := http.Post(postUrl, "application/json", bytes.NewBuffer(jsonData))
+	req, err := httpClient.Post(postUrl, "application/json", bytes.NewBuffer(jsonData))
 	if err != nil {
 		return err
 	}

@@ -11,6 +11,9 @@
 # Test binary, built with `go test -c`
 *.test
 
+# Debug binaries
+*.debug
+
 # Code coverage profiles and other test artifacts
 *.out
 coverage.*
@@ -30,3 +33,11 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# macOS
+.DS_Store
+
+# Frontend build artifacts and local env
+honeypot-frontend/node_modules/
+honeypot-frontend/dist/
+honeypot-frontend/.env.local

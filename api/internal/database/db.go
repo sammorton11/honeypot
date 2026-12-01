@@ -15,6 +15,7 @@ func NewPool(ctx context.Context) (*pgxpool.Pool, error) {
 		log.Fatal("Database url env variable is required")
 	}
 
+	// Setup a pgx config using the database url
 	config, err := pgxpool.ParseConfig(dbUrl)
 	if err != nil {
 		return nil, err
@@ -31,6 +32,7 @@ func NewPool(ctx context.Context) (*pgxpool.Pool, error) {
 		return nil, err
 	}
 
+	// Ping the database
 	if err := pool.Ping(ctx); err != nil {
 		return nil, err
 	}
