@@ -48,6 +48,7 @@ services:
       dockerfile: honeypot/Dockerfile
     ports:
       - "2222:2222"
+      - "23:2323"
     environment:
       API_URL: http://api:8080
     depends_on:
