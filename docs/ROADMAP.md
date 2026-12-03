@@ -4,6 +4,13 @@ Ideas, improvements, and future work. Not a strict plan — just a living list.
 
 ---
 
+## Recently Shipped
+
+### CSV Export
+"Export CSV" button in the dashboard header. Downloads all currently loaded attempts as a properly quoted CSV (`honeytrap-YYYY-MM-DD.csv`). Useful for pasting into an AI for manual analysis. Pure frontend — no backend changes.
+
+---
+
 ## High Priority
 
 ### Proper database migrations (golang-migrate)
@@ -75,6 +82,23 @@ Host 138.68.233.176
   Port 4822
   ServerAliveInterval 60
 ```
+
+---
+
+## Access Control / Multi-User (Deferred)
+
+Three options discussed, decision pending:
+
+**Option A: Second API key (viewer key)**
+Add `VIEWER_API_KEY` to `.env`. Viewer key = GET only, admin key = full access. One hour of work. Downside: one shared key, can't revoke per person.
+
+**Option B: Named invite tokens (recommended)**
+`viewer_tokens` table: `(id, name, token, active)`. Generate a token per friend from an admin panel. Toggle `active=false` to revoke individually. Viewer tokens are read-only. ~3-4 hours across Go API + Vue frontend. Directly matches "a key I can turn on and off."
+
+**Option C: Full OAuth + roles**
+Google OAuth (creds already exist in fishing-ai project), `users` table with role column, session handling. Friends sign in with Google, admin approves. Weekend of work. Worth it if the dashboard becomes public-facing.
+
+**Current leaning:** Option B when this gets prioritized.
 
 ---
 

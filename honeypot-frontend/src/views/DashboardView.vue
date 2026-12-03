@@ -67,6 +67,24 @@ async function copy(text: string) {
     await navigator.clipboard.writeText(text)
 }
 
+function exportCSV() {
+    const headers = ['ID', 'IP', 'Protocol', 'Country', 'City', 'Message', 'Time']
+    const rows = attempts.value.map((a) =>
+        [a.id, a.address, a.protocol, a.country || '', a.city || '', a.message || '',
+            new Date(a.created_at).toISOString()]
+        .map((f) => `"${String(f).replace(/"/g, '""')}"`)
+        .join(',')
+    )
+    const csv = [headers.join(','), ...rows].join('\n')
+    const blob = new Blob([csv], { type: 'text/csv' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `honeytrap-${new Date().toISOString().slice(0, 10)}.csv`
+    a.click()
+    URL.revokeObjectURL(url)
+}
+
 function logout() {
     auth.logout()
     router.push('/login')
@@ -154,6 +172,7 @@ onMounted(fetchAttempts)
         <header>
             <h1>HoneyTrap</h1>
             <div class="header-actions">
+                <button class="btn-secondary" @click="exportCSV" :disabled="!attempts.length">Export CSV</button>
                 <button class="btn-danger" @click="deleteAll">Clear All</button>
                 <button class="btn-secondary" @click="logout">Logout</button>
             </div>
