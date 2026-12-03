@@ -95,8 +95,15 @@ func telnetHandler(c net.Conn, url string) {
 	buf := make([]byte, 1024)
 	botOutputs := []string{}
 
+	// Throw away IAC garbage
+	_, err := read(c, buf)
+	if err != nil {
+		log.Println("Connection dropped or idled out: ", err)
+		return
+	}
+
 	// USERNAME
-	_, err := c.Write([]byte("Username:\n"))
+	_, err = c.Write([]byte("Username:\n"))
 	if err != nil {
 		log.Println(fmt.Errorf("Error writing banner to connection: %w\n", err))
 	}
