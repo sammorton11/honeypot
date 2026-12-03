@@ -21,6 +21,7 @@ type Attempt struct {
 	Address string `json:"address"`
 	Network string `json:"network"`
 	Message string `json:"message"`
+	Protocol string `json:"protocol"`
 }
 
 func createConnection(listener net.Listener, banner string, handlerFunc func(conn net.Conn, url string)) {
@@ -74,7 +75,7 @@ func sshHandler(c net.Conn, url string) {
 
 		// attempt packaging and sending
 		// Send to proxy server to store in db
-		err = sendAttempt(url, c.RemoteAddr().String(), c.RemoteAddr().Network(), safeMessage)
+		err = sendAttempt(url, c.RemoteAddr().String(), c.RemoteAddr().Network(), "ssh", safeMessage)
 		if err != nil {
 			log.Println(fmt.Errorf("Error closing response body %w\n", err))
 			return
@@ -127,7 +128,7 @@ func telnetHandler(c net.Conn, url string) {
 	botOutputs = append(botOutputs, message)
 
 	fullResponseFromBot := strings.Join(botOutputs, " ")
-	err = sendAttempt(url, c.RemoteAddr().String(), c.RemoteAddr().Network(), fullResponseFromBot)
+	err = sendAttempt(url, c.RemoteAddr().String(), c.RemoteAddr().Network(), "telnet", fullResponseFromBot)
 	if err != nil {
 		log.Println(fmt.Errorf("Error closing response body %w\n", err))
 		return
@@ -195,12 +196,12 @@ func read(c net.Conn, buf []byte) (int, error) {
 	return n, nil
 }
 
-func sendAttempt(postUrl string, addr string, network string, message string) error {
-	// Create attempt
+func sendAttempt(postUrl string, addr string, network string, protocol string, message string) error {
 	attempt := Attempt{
-		Address: addr,
-		Network: network,
-		Message: message,
+		Address:  addr,
+		Network:  network,
+		Protocol: protocol,
+		Message:  message,
 	}
 
 	// Serialize

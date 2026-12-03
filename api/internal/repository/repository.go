@@ -38,8 +38,8 @@ func (s *AttemptStore) Health(ctx context.Context) error {
 }
 
 func (s *AttemptStore) Insert(ctx context.Context, attempt models.Attempt) error {
-	query := `INSERT INTO attempts (address, network, message, country, city) VALUES ($1, $2, $3, $4, $5)`
-	_, err := s.db.Exec(ctx, query, attempt.Address, attempt.Network, attempt.Message, attempt.Country, attempt.City)
+	query := `INSERT INTO attempts (address, network, protocol, message, country, city) VALUES ($1, $2, $3, $4, $5, $6)`
+	_, err := s.db.Exec(ctx, query, attempt.Address, attempt.Network, attempt.Protocol, attempt.Message, attempt.Country, attempt.City)
 	if err != nil {
 		log.Println("Attempt Store: \nAttempt: ", attempt)
 		log.Println(err)
@@ -54,11 +54,11 @@ func (s *AttemptStore) Update(ctx context.Context, id int) error {
 }
 
 func (s *AttemptStore) GetByID(ctx context.Context, id int) (models.Attempt, error) {
-	query := `SELECT id, address, network, message, country, city, created_at FROM attempts WHERE id = $1`
+	query := `SELECT id, address, network, protocol, message, country, city, created_at FROM attempts WHERE id = $1`
 	row := s.db.QueryRow(ctx, query, id)
 
 	var a models.Attempt
-	err := row.Scan(&a.ID, &a.Address, &a.Network, &a.Message, &a.Country, &a.City, &a.CreatedAt)
+	err := row.Scan(&a.ID, &a.Address, &a.Network, &a.Protocol, &a.Message, &a.Country, &a.City, &a.CreatedAt)
 	if err != nil {
 		if err == pgx.ErrNoRows {
 			return models.Attempt{}, fmt.Errorf("attempt not found: %d", id)
@@ -69,7 +69,7 @@ func (s *AttemptStore) GetByID(ctx context.Context, id int) (models.Attempt, err
 }
 
 func (s *AttemptStore) GetAll(ctx context.Context) ([]models.Attempt, error) {
-	query := `SELECT id, address, network, message, country, city, created_at FROM attempts ORDER BY created_at DESC`
+	query := `SELECT id, address, network, protocol, message, country, city, created_at FROM attempts ORDER BY created_at DESC`
 	rows, err := s.db.Query(ctx, query)
 	if err != nil {
 		return nil, err
@@ -79,7 +79,7 @@ func (s *AttemptStore) GetAll(ctx context.Context) ([]models.Attempt, error) {
 	attempts := make([]models.Attempt, 0)
 	for rows.Next() {
 		var a models.Attempt
-		if err := rows.Scan(&a.ID, &a.Address, &a.Network, &a.Message, &a.Country, &a.City, &a.CreatedAt); err != nil {
+		if err := rows.Scan(&a.ID, &a.Address, &a.Network, &a.Protocol, &a.Message, &a.Country, &a.City, &a.CreatedAt); err != nil {
 			return nil, err
 		}
 		attempts = append(attempts, a)

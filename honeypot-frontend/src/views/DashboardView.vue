@@ -17,6 +17,7 @@ interface Attempt {
     id: number
     address: string
     network: string
+    protocol: string
     message: string
     country: string
     city: string
@@ -195,6 +196,7 @@ onMounted(fetchAttempts)
                         <thead>
                             <tr>
                                 <th>IP</th>
+                                <th>Protocol</th>
                                 <th>Country</th>
                                 <th>City</th>
                                 <th>Message</th>
@@ -205,6 +207,7 @@ onMounted(fetchAttempts)
                         <tbody>
                             <tr v-for="a in attempts" :key="a.id">
                                 <td class="mono">{{ a.address }}</td>
+                                <td><span class="protocol-badge" :class="a.protocol">{{ a.protocol || '—' }}</span></td>
                                 <td>{{ a.country || '—' }}</td>
                                 <td>{{ a.city || '—' }}</td>
                                 <td class="mono message" @click="copy(a.message)" :title="a.message">{{ a.message || '—' }}</td>
@@ -421,5 +424,25 @@ tr:hover td {
 
 .error {
     color: #f85149;
+}
+
+.protocol-badge {
+    font-size: 0.7rem;
+    font-family: ui-monospace, monospace;
+    padding: 0.15rem 0.4rem;
+    border-radius: 4px;
+    background: #21262d;
+    color: #8b949e;
+    text-transform: uppercase;
+}
+
+.protocol-badge.ssh {
+    background: #1f3a2a;
+    color: #3fb950;
+}
+
+.protocol-badge.telnet {
+    background: #2d1f3a;
+    color: #bc8cff;
 }
 </style>

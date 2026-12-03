@@ -27,6 +27,7 @@ func main() {
 	r.Use(middleware.RealIP)
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
+
 	repo, err := repository.NewAttemptStore(context.Background())
 	if err != nil {
 		log.Fatal("Error: ", err)
