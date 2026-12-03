@@ -210,7 +210,15 @@ onMounted(fetchAttempts)
                                 <td><span class="protocol-badge" :class="a.protocol">{{ a.protocol || '—' }}</span></td>
                                 <td>{{ a.country || '—' }}</td>
                                 <td>{{ a.city || '—' }}</td>
-                                <td class="mono message" @click="copy(a.message)" :title="a.message">{{ a.message || '—' }}</td>
+                                <td class="mono message">
+                                    <span class="msg-wrap">
+                                        <span class="msg-truncated">{{ a.message || '—' }}</span>
+                                        <div v-if="a.message" class="msg-popup">
+                                            <div class="msg-popup-text">{{ a.message }}</div>
+                                            <button class="msg-copy" @click.stop="copy(a.message)">Copy</button>
+                                        </div>
+                                    </span>
+                                </td>
                                 <td class="time">{{ new Date(a.created_at).toLocaleString() }}</td>
                                 <td>
                                     <button class="btn-delete" @click="deleteAttempt(a.id)" title="Delete">✕</button>
@@ -356,6 +364,11 @@ button:hover {
 
 .table-wrap {
     overflow-x: auto;
+    overflow-y: visible;
+}
+
+table {
+    overflow: visible;
 }
 
 table {
@@ -395,14 +408,72 @@ tr:hover td {
 
 .message {
     max-width: 280px;
+}
+
+.msg-truncated {
+    display: block;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.msg-wrap {
+    position: relative;
+    cursor: default;
+}
+
+.msg-popup {
+    display: none;
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    z-index: 1000;
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    padding: 0.75rem;
+    min-width: 280px;
+    max-width: 420px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+}
+
+.msg-popup::after {
+    content: '';
+    position: absolute;
+    bottom: 100%;
+    left: 16px;
+    border: 6px solid transparent;
+    border-bottom-color: #30363d;
+}
+
+.msg-wrap:hover .msg-popup {
+    display: block;
+}
+
+.msg-popup-text {
+    font-family: ui-monospace, monospace;
+    font-size: 0.75rem;
+    color: #c9d1d9;
+    word-break: break-all;
+    white-space: pre-wrap;
+    margin-bottom: 0.5rem;
+    line-height: 1.5;
+}
+
+.msg-copy {
+    padding: 0.25rem 0.6rem;
+    font-size: 0.7rem;
+    background: #21262d;
+    color: #8b949e;
+    border: 1px solid #30363d;
+    border-radius: 4px;
     cursor: pointer;
 }
 
-.message:hover {
-    color: #58a6ff;
+.msg-copy:hover {
+    color: #f0f6fc;
+    border-color: #58a6ff;
+    opacity: 1;
 }
 
 .time {
