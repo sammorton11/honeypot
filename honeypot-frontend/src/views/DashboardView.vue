@@ -62,6 +62,10 @@ async function deleteAll() {
     attempts.value = []
 }
 
+async function copy(text: string) {
+    await navigator.clipboard.writeText(text)
+}
+
 function logout() {
     auth.logout()
     router.push('/login')
@@ -203,7 +207,7 @@ onMounted(fetchAttempts)
                                 <td class="mono">{{ a.address }}</td>
                                 <td>{{ a.country || '—' }}</td>
                                 <td>{{ a.city || '—' }}</td>
-                                <td class="mono message">{{ a.message || '—' }}</td>
+                                <td class="mono message" @click="copy(a.message)" :title="a.message">{{ a.message || '—' }}</td>
                                 <td class="time">{{ new Date(a.created_at).toLocaleString() }}</td>
                                 <td>
                                     <button class="btn-delete" @click="deleteAttempt(a.id)" title="Delete">✕</button>
@@ -391,6 +395,11 @@ tr:hover td {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    cursor: pointer;
+}
+
+.message:hover {
+    color: #58a6ff;
 }
 
 .time {

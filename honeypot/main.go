@@ -12,6 +12,9 @@ import (
 	"time"
 )
 
+const SSH_BANNER = "SSH-2.0-OpenSSH_7.4\r\n"
+const TELNET_BANNER = "WELCOME ADMIN\r\n"
+const MAX_CONN = 100
 var httpClient = &http.Client{Timeout: 5 * time.Second}
 
 type Attempt struct {
@@ -20,25 +23,19 @@ type Attempt struct {
 	Message string `json:"message"`
 }
 
-func main() {
-	apiUrl := os.Getenv("API_URL")
-	if apiUrl == "" {
+func createConnection(listener net.Listener, banner string, handlerFunc func(conn net.Conn, url string)) {
+	// Set up the API url
+	trimmedURL := os.Getenv("API_URL")
+	if trimmedURL == "" {
 		log.Fatal("API url env variable must be set")
 	}
-	apiUrl = strings.TrimSuffix(apiUrl, "/")
-	url := fmt.Sprintf("%s/api/attempt", apiUrl)
+	trimmedURL = strings.TrimSuffix(trimmedURL, "/")
+	apiUrl := fmt.Sprintf("%s/api/attempt", trimmedURL)
 
-	listener, err := net.Listen("tcp", ":2222")
-	if err != nil {
-		log.Fatal(err)
-	}
-	fmt.Println("honeypot listening on :2222")
-	fmt.Println("try: nc localhost 2222")
+	// max 100 concurrent connection at a time
+	var semaphore = make(chan struct{}, MAX_CONN)
 
-
-	var semaphore = make(chan struct{}, 100) // max 100 concurrent connection at a time
-
-	// Forever loop that creates tcp connections with clients
+	// Forever loop that creates connections with clients
 	for {
 		c, err := listener.Accept()
 		if err != nil {
@@ -46,25 +43,126 @@ func main() {
 			continue
 		}
 
-		clientAddress := c.RemoteAddr().String()
-		clientNetworkType := c.RemoteAddr().Network()
-
-		// fake SSH banner to bait attackers
-		_, err = c.Write([]byte("SSH-2.0-OpenSSH_7.4\r\n"))
+		// fake banner to bait attackers
+		_, err = c.Write([]byte(banner))
 		if err != nil {
 			log.Println(fmt.Errorf("Error writing banner to connection: %w\n", err))
 		}
 
 		// launch connections in a go routine -- so we can have more than one connection
-		semaphore <- struct {}{}
+		semaphore <- struct{}{}
 		go func() {
 			defer func() { <-semaphore }()
-			handleConnection(c, clientAddress, clientNetworkType, url)
+			handlerFunc(c, apiUrl)
 		}()
 	}
 }
 
+func sshHandler(c net.Conn, url string) {
+	buf := make([]byte, 1024)
+
+	for {
+		// read data from the connection into the buffer
+		n, err := read(c, buf)
+		if err != nil {
+			log.Println(err)
+			break
+		}
+
+		// Remove any '\n' or '\r' to prevent log injections
+		safeMessage := sanitizeMessage(buf[:n])
+
+		// attempt packaging and sending
+		// Send to proxy server to store in db
+		err = sendAttempt(url, c.RemoteAddr().String(), c.RemoteAddr().Network(), safeMessage)
+		if err != nil {
+			log.Println(fmt.Errorf("Error closing response body %w\n", err))
+			return
+		}
+
+		// Trap the attacker in a tarpit
+		tarpit(c)
+	}
+
+	// Close the TCP connection
+	err := c.Close()
+	if err != nil {
+		fmt.Println("Error closing connection", err)
+	}
+}
+func telnetHandler(c net.Conn, url string) {
+	buf := make([]byte, 1024)
+	botOutputs := []string{}
+
+	// USERNAME
+	_, err := c.Write([]byte("Username:\n"))
+	if err != nil {
+		log.Println(fmt.Errorf("Error writing banner to connection: %w\n", err))
+	}
+	// read data from the connection into the buffer
+	n, err := read(c, buf)
+	if err != nil {
+		log.Println("Connection dropped or idled out: ", err)
+		return
+	}
+
+	// Create message
+	message := sanitizeMessage(buf[:n])
+	botOutputs = append(botOutputs, message)
+
+	// PASSWORD
+	_, err = c.Write([]byte("Password:\n"))
+	if err != nil {
+		log.Println(fmt.Errorf("Error writing banner to connection: %w\n", err))
+	}
+	// read data from the connection into the buffer
+	n, err = read(c, buf)
+	if err != nil {
+		log.Println("Connection dropped or idled out: ", err)
+		return
+	}
+
+	// Create message
+	message = sanitizeMessage(buf[:n])
+	botOutputs = append(botOutputs, message)
+
+	fullResponseFromBot := strings.Join(botOutputs, " ")
+	err = sendAttempt(url, c.RemoteAddr().String(), c.RemoteAddr().Network(), fullResponseFromBot)
+	if err != nil {
+		log.Println(fmt.Errorf("Error closing response body %w\n", err))
+		return
+	}
+
+	// Here is where the function for other sequences can go like true linux file system to see what the bots do etc.
+
+	// Trap the attacker in a tarpit
+	tarpit(c)
+
+	// Close the connection
+	err = c.Close()
+	if err != nil {
+		fmt.Println("Error closing connection", err)
+	}
+}
+
+func listen(port string, network string, banner string, handlerFunc func(conn net.Conn, url string)) {
+	listener, err := net.Listen(network, port)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	createConnection(listener, banner, handlerFunc)
+}
+
+func main() {
+	go listen(":2222", "tcp", SSH_BANNER, sshHandler)
+	go listen(":2323", "tcp", TELNET_BANNER, telnetHandler)
+	select {}
+}
+
 func tarpit(c net.Conn) {
+	c.SetDeadline(time.Time{})
+
 	for i := range 10 {
 		_, err := c.Write([]byte("Loading...\r\n"))
 		if err != nil {
@@ -84,57 +182,27 @@ func sanitizeMessage(message []byte) string {
 	}, string(message))
 }
 
+func read(c net.Conn, buf []byte) (int, error) {
+	// Only drop them if they idle for more than 5 seconds without sending data
+	c.SetReadDeadline(time.Now().Add(5 * time.Second))
 
-func handleConnection(c net.Conn, userAddr, userNetwork, url string) {
-	// buffer to read whatever they send (login attempts, etc)
-	buf := make([]byte, 1024)
-
-	for {
-		// Only drop them if they idle for more than 5 seconds without sending data
-		c.SetReadDeadline(time.Now().Add(5 * time.Second))
-
-		// read data from the connection into the buffer
-		n, err := c.Read(buf)
-		if err != nil {
-			log.Println("Connection dropped or idled out: ", err)
-			break
-		}
-
-		// Create message slice from buffer
-		message := buf[:n]
-
-		// Remove any '\n' or '\r' to prevent log injections
-		safeMessage := sanitizeMessage(message)
-
-		// Package data into an object
-		attempt := Attempt{
-			Address: userAddr,
-			Network: userNetwork,
-			Message: safeMessage,
-		}
-
-		// Send to proxy server to store in db
-		err = sendAttempt(attempt, url)
-		if err != nil {
-			log.Println(fmt.Errorf("Error closing response body %w\n", err))
-			return
-		}
-
-		// Clear the timeout so the tarpit can hold them without disconnecting
-		c.SetDeadline(time.Time{})
-
-		// Trap the attacker in a tarpit
-		tarpit(c)
-	}
-
-	// Close the TCP connection
-	err := c.Close()
+	// read data from the connection into the buffer
+	n, err := c.Read(buf)
 	if err != nil {
-		fmt.Println("Error closing connection", err)
+		return n, err
 	}
+
+	return n, nil
 }
 
-func sendAttempt(attempt Attempt, postUrl string) error {
+func sendAttempt(postUrl string, addr string, network string, message string) error {
+	// Create attempt
+	attempt := Attempt{
+		Address: addr,
+		Network: network,
+		Message: message,
+	}
+
 	// Serialize
 	jsonData, err := json.Marshal(attempt)
 	if err != nil {
