@@ -96,12 +96,12 @@ async function copy(text: string) {
 
 // ── Protocol classification ───────────────────────────────
 function classifyProtocol(proto: string, msg: string): string {
-  if (!msg) return proto
+  if (!msg) return proto || 'unknown'
   const m = msg.trimStart()
   if (/^(GET|POST|PUT|DELETE|HEAD|OPTIONS|CONNECT|PATCH) /i.test(m)) return 'http'
   if (m.startsWith('SSH-'))  return 'ssh-scanner'
   if (m.startsWith('MGLNDD')) return 'masscan'
-  return proto
+  return proto || 'unknown'
 }
 
 function protoClass(proto: string, msg: string): string {
@@ -124,6 +124,16 @@ const lastSeen = computed(() => {
   const latest = attempts.value[0]
   if (!latest) return '—'
   return new Date(latest.created_at).toLocaleString()
+})
+
+// Tally attempts by classified protocol, sorted highest first
+const protocolCounts = computed(() => {
+  const tally = new Map<string, number>()
+  for (const a of attempts.value) {
+    const proto = classifyProtocol(a.protocol ?? '', a.message ?? '')
+    tally.set(proto, (tally.get(proto) ?? 0) + 1)
+  }
+  return [...tally.entries()].sort((a, b) => b[1] - a[1])
 })
 
 // ── Top attackers ─────────────────────────────────────────
@@ -454,6 +464,11 @@ const themes: { id: Theme; label: string }[] = [
               <div class="stat-val small">{{ lastSeen }}</div>
               <div class="stat-lbl">last seen</div>
             </div>
+          </div>
+          <div class="proto-breakdown" v-if="protocolCounts.length">
+            <span v-for="[proto, count] in protocolCounts" :key="proto" :class="['proto-pill', proto]">
+              {{ proto }} <span class="proto-count">{{ count }}</span>
+            </span>
           </div>
         </div>
 
@@ -797,6 +812,20 @@ main.layout {
   letter-spacing: 0.08em;
 }
 
+/* ── Protocol breakdown ─────────────────────────────────── */
+.proto-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.6rem 0.75rem;
+  border-top: 1px solid color-mix(in srgb, var(--overlay) 50%, transparent);
+}
+
+.proto-count {
+  font-weight: 700;
+  margin-left: 3px;
+}
+
 /* ── Top attackers ──────────────────────────────────────── */
 .attackers-list {
   padding: 0.4rem 0;
@@ -986,6 +1015,7 @@ tr:hover td { background: color-mix(in srgb, var(--overlay) 25%, transparent); }
 .proto-pill.telnet       { background: color-mix(in srgb, var(--accent2) 20%, transparent); color: var(--accent2); }
 .proto-pill.http         { background: color-mix(in srgb, var(--peach) 20%, transparent); color: var(--peach); }
 .proto-pill.masscan      { background: color-mix(in srgb, var(--red) 15%, transparent);   color: var(--red); }
+.proto-pill.unknown      { background: transparent; color: var(--muted); border: 1px solid var(--muted); }
 
 /* ── Keycap buttons ─────────────────────────────────────── */
 .keycap {
