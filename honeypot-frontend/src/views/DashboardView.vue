@@ -96,10 +96,10 @@ async function copy(text: string) {
 
 // ── Protocol classification ───────────────────────────────
 function classifyProtocol(proto: string, msg: string): string {
-  if (!msg) return proto || 'unknown'
+  if (!msg) return proto === 'ssh' ? 'ssh' : (proto || 'unknown')
   const m = msg.trimStart()
   if (/^(GET|POST|PUT|DELETE|HEAD|OPTIONS|CONNECT|PATCH) /i.test(m)) return 'http'
-  if (m.startsWith('SSH-'))  return 'ssh-scanner'
+  if (m.startsWith('SSH-'))  return 'ssh'
   if (m.startsWith('MGLNDD')) return 'masscan'
   return proto || 'unknown'
 }
@@ -1011,7 +1011,6 @@ tr:hover td { background: color-mix(in srgb, var(--overlay) 25%, transparent); }
   white-space: nowrap;
 }
 .proto-pill.ssh          { background: color-mix(in srgb, var(--green) 20%, transparent); color: var(--green); }
-.proto-pill.ssh-scanner  { background: color-mix(in srgb, var(--teal) 20%, transparent);  color: var(--teal); }
 .proto-pill.telnet       { background: color-mix(in srgb, var(--accent2) 20%, transparent); color: var(--accent2); }
 .proto-pill.http         { background: color-mix(in srgb, var(--peach) 20%, transparent); color: var(--peach); }
 .proto-pill.masscan      { background: color-mix(in srgb, var(--red) 15%, transparent);   color: var(--red); }
