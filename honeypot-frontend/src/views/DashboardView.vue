@@ -524,7 +524,8 @@ const themes: { id: Theme; label: string }[] = [
               <button class="keycap" @click="exportCSV" :disabled="!attempts.length">Export CSV</button>
             </div>
           </div>
-          <div class="table-wrap">
+          <!-- Desktop table -->
+          <div class="table-wrap desktop-table">
             <table>
               <thead>
                 <tr>
@@ -560,6 +561,23 @@ const themes: { id: Theme; label: string }[] = [
                 </tr>
               </tbody>
             </table>
+          </div>
+
+          <!-- Mobile cards -->
+          <div class="mobile-cards">
+            <div v-for="a in filteredAttempts" :key="a.id" class="attempt-card">
+              <div class="card-header">
+                <span class="mono card-ip">{{ a.address.split(':')[0] }}</span>
+                <span :class="['proto-pill', protoClass(a.protocol, a.message)]">{{ classifyProtocol(a.protocol, a.message) }}</span>
+                <button class="btn-delete" @click="deleteAttempt(a.id)">✕</button>
+              </div>
+              <div class="card-meta">
+                <span>{{ a.country || '—' }}<span v-if="a.city"> · {{ a.city }}</span></span>
+                <span class="card-time">{{ new Date(a.created_at).toLocaleString() }}</span>
+              </div>
+              <div v-if="a.message" class="card-message mono">{{ renderMsg(a.message) }}</div>
+            </div>
+            <div v-if="!filteredAttempts.length" class="empty" style="padding: 2rem; text-align: center;">no attempts recorded</div>
           </div>
         </div>
 
@@ -747,10 +765,27 @@ main.layout {
   main.layout { grid-template-columns: 1fr; }
 }
 
+/* desktop: show table, hide cards */
+@media (min-width: 769px) {
+  .desktop-table { display: block; }
+  .mobile-cards  { display: none; }
+}
+
+/* mobile: hide table, show cards, tighten layout */
+@media (max-width: 768px) {
+  .waybar        { padding: 0 0.75rem; }
+  main.layout    { padding: 0.5rem; gap: 0.5rem; }
+  .desktop-table { display: none; }
+  .mobile-cards  { display: flex; }
+  .table-toolbar { flex-wrap: wrap; gap: 0.4rem; }
+  .filter-input  { width: 100%; }
+}
+
 .col-left, .col-right {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+  min-width: 0;
 }
 
 /* ── Glass panel ────────────────────────────────────────── */
@@ -1117,6 +1152,54 @@ input[type="range"] {
   display: flex;
   gap: 0.4rem;
   margin-top: 0.5rem;
+}
+
+/* ── Mobile cards ───────────────────────────────────────── */
+.mobile-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.attempt-card {
+  padding: 0.65rem 0.75rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--overlay) 40%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.attempt-card:last-child { border-bottom: none; }
+
+.card-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.card-ip {
+  flex: 1;
+  color: var(--accent);
+  font-size: 0.8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.68rem;
+  color: var(--text-dim);
+}
+
+.card-time { color: var(--muted); }
+
+.card-message {
+  font-size: 0.68rem;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ── Misc ───────────────────────────────────────────────── */
