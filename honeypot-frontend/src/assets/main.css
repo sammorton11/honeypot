@@ -4,10 +4,100 @@
   padding: 0;
 }
 
+/* ── Catppuccin Mocha (default) ───────────────────────── */
+:root,
+[data-theme="mocha"] {
+  --bg:        #1e1e2e;
+  --surface:   #181825;
+  --overlay:   #313244;
+  --muted:     #45475a;
+  --subtle:    #585b70;
+  --text:      #cdd6f4;
+  --text-dim:  #a6adc8;
+  --accent:    #89b4fa;
+  --accent2:   #cba6f7;
+  --green:     #a6e3a1;
+  --yellow:    #f9e2af;
+  --red:       #f38ba8;
+  --teal:      #94e2d5;
+  --peach:     #fab387;
+  --rosewater: #f5e0dc;
+  --wallpaper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1920' height='1080' viewBox='0 0 1920 1080'%3E%3Crect fill='%231e1e2e' width='1920' height='1080'/%3E%3Cpolygon fill='%23181825' points='0,1080 480,400 960,700 1440,300 1920,600 1920,1080'/%3E%3Cpolygon fill='%23313244' opacity='.6' points='0,1080 320,600 640,800 960,500 1280,750 1600,450 1920,650 1920,1080'/%3E%3Cpolygon fill='%2389b4fa' opacity='.08' points='0,1080 480,400 960,700 1440,300 1920,600 1920,1080'/%3E%3C/svg%3E");
+}
+
+/* ── Gruvbox Dark ─────────────────────────────────────── */
+[data-theme="gruvbox"] {
+  --bg:        #282828;
+  --surface:   #1d2021;
+  --overlay:   #3c3836;
+  --muted:     #504945;
+  --subtle:    #665c54;
+  --text:      #ebdbb2;
+  --text-dim:  #bdae93;
+  --accent:    #83a598;
+  --accent2:   #d3869b;
+  --green:     #b8bb26;
+  --yellow:    #fabd2f;
+  --red:       #fb4934;
+  --teal:      #8ec07c;
+  --peach:     #fe8019;
+  --rosewater: #d4be98;
+  --wallpaper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1920' height='1080' viewBox='0 0 1920 1080'%3E%3Crect fill='%23282828' width='1920' height='1080'/%3E%3Cpolygon fill='%231d2021' points='0,1080 480,420 960,680 1440,320 1920,580 1920,1080'/%3E%3Cpolygon fill='%233c3836' opacity='.6' points='0,1080 320,620 640,820 960,520 1280,760 1600,460 1920,660 1920,1080'/%3E%3Cpolygon fill='%2383a598' opacity='.08' points='0,1080 480,420 960,680 1440,320 1920,580 1920,1080'/%3E%3C/svg%3E");
+}
+
+/* ── Tokyo Night ──────────────────────────────────────── */
+[data-theme="tokyo"] {
+  --bg:        #1a1b26;
+  --surface:   #16161e;
+  --overlay:   #2f3549;
+  --muted:     #3b4261;
+  --subtle:    #545c7e;
+  --text:      #c0caf5;
+  --text-dim:  #9aa5ce;
+  --accent:    #7aa2f7;
+  --accent2:   #bb9af7;
+  --green:     #9ece6a;
+  --yellow:    #e0af68;
+  --red:       #f7768e;
+  --teal:      #73daca;
+  --peach:     #ff9e64;
+  --rosewater: #f7dcb9;
+  --wallpaper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1920' height='1080' viewBox='0 0 1920 1080'%3E%3Crect fill='%231a1b26' width='1920' height='1080'/%3E%3Cpolygon fill='%2316161e' points='0,1080 480,380 960,720 1440,280 1920,560 1920,1080'/%3E%3Cpolygon fill='%232f3549' opacity='.6' points='0,1080 320,580 640,800 960,500 1280,740 1600,440 1920,640 1920,1080'/%3E%3Cpolygon fill='%237aa2f7' opacity='.08' points='0,1080 480,380 960,720 1440,280 1920,560 1920,1080'/%3E%3C/svg%3E");
+}
+
+/* ── Rosé Pine ────────────────────────────────────────── */
+[data-theme="rose"] {
+  --bg:        #191724;
+  --surface:   #1f1d2e;
+  --overlay:   #26233a;
+  --muted:     #403d52;
+  --subtle:    #524f67;
+  --text:      #e0def4;
+  --text-dim:  #908caa;
+  --accent:    #c4a7e7;
+  --accent2:   #ebbcba;
+  --green:     #31748f;
+  --yellow:    #f6c177;
+  --red:       #eb6f92;
+  --teal:      #9ccfd8;
+  --peach:     #f6c177;
+  --rosewater: #ebbcba;
+  --wallpaper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1920' height='1080' viewBox='0 0 1920 1080'%3E%3Crect fill='%23191724' width='1920' height='1080'/%3E%3Cpolygon fill='%231f1d2e' points='0,1080 480,440 960,660 1440,340 1920,620 1920,1080'/%3E%3Cpolygon fill='%2326233a' opacity='.6' points='0,1080 320,640 640,840 960,540 1280,780 1600,480 1920,680 1920,1080'/%3E%3Cpolygon fill='%23c4a7e7' opacity='.08' points='0,1080 480,440 960,660 1440,340 1920,620 1920,1080'/%3E%3C/svg%3E");
+}
+
 html, body, #app {
   height: 100%;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  background: #0d1117;
-  color: #f0f6fc;
+  font-family: ui-monospace, 'Cascadia Code', 'Fira Code', monospace;
+  background-color: var(--bg);
+  color: var(--text);
   -webkit-font-smoothing: antialiased;
 }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--subtle); }
+
+/* Transitions */
+* { transition: background-color 0.2s, border-color 0.2s, color 0.2s; }
