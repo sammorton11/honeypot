@@ -43,7 +43,6 @@ const sortDir     = ref<SortDir>('desc')
 const chartRange  = ref<ChartRange>('24h')
 const showSettings = ref(false)
 const clearConfirm = ref('')
-const tailPaused  = ref(false)
 
 // Theme & wallpaper
 const theme      = ref<Theme>((localStorage.getItem('ht-theme') as Theme) ?? 'mocha')
@@ -127,13 +126,22 @@ const lastSeen = computed(() => {
   return new Date(latest.created_at).toLocaleString()
 })
 
-// ── Tail feed (last 8, newest first) ─────────────────────
-const frozenFeed = ref<Attempt[]>([])
-const tailFeed = computed<Attempt[]>(() => {
-  if (!tailPaused.value) {
-    frozenFeed.value = attempts.value.slice(0, 8)
+// ── Top attackers ─────────────────────────────────────────
+const topAttackers = computed(() => {
+  const counts = new Map<string, { count: number; protocol: string; country: string; city: string }>()
+  for (const a of attempts.value) {
+    const ip = a.address.split(':')[0] ?? a.address
+    const existing = counts.get(ip)
+    if (existing) {
+      existing.count++
+    } else {
+      counts.set(ip, { count: 1, protocol: classifyProtocol(a.protocol ?? '', a.message ?? ''), country: a.country || '?', city: a.city || '' })
+    }
   }
-  return frozenFeed.value
+  return [...counts.entries()]
+    .sort((a, b) => b[1].count - a[1].count)
+    .slice(0, 8)
+    .map(([ip, d]) => ({ ip, ...d }))
 })
 
 // ── Filter + sort table ───────────────────────────────────
@@ -410,15 +418,12 @@ const themes: { id: Theme; label: string }[] = [
     <!-- ── Waybar ───────────────────────────────────────── -->
     <nav class="waybar">
       <div class="wb-left">
-        <span class="ws-pill active">1</span>
-        <span class="ws-pill">2</span>
-        <span class="ws-pill">3</span>
+        <span class="wb-title">HoneyTrap</span>
       </div>
-      <div class="wb-center">HoneyTrap</div>
       <div class="wb-right">
         <span class="status-dot" :class="error ? 'err' : 'ok'" />
         <span class="clock">{{ clockStr }}</span>
-        <button class="icon-btn" @click="showSettings = !showSettings" title="Settings">⚙</button>
+        <button class="icon-btn" @click="showSettings = !showSettings" title="Themes &amp; Settings">⚙ themes</button>
       </div>
     </nav>
 
@@ -434,7 +439,6 @@ const themes: { id: Theme; label: string }[] = [
         <!-- Stats -->
         <div class="glass-panel stats-panel">
           <div class="panel-titlebar">
-            <span class="dot red"/><span class="dot yellow"/><span class="dot green"/>
             <span class="panel-title">stats</span>
           </div>
           <div class="stats-grid">
@@ -453,27 +457,22 @@ const themes: { id: Theme; label: string }[] = [
           </div>
         </div>
 
-        <!-- Tail feed -->
-        <div class="glass-panel tail-panel">
+        <!-- Top attackers -->
+        <div class="glass-panel attackers-panel">
           <div class="panel-titlebar">
-            <span class="dot red"/><span class="dot yellow"/><span class="dot green"/>
-            <span class="panel-title">tail -f attempts</span>
-            <button class="tail-toggle" @click="tailPaused = !tailPaused">
-              {{ tailPaused ? '▶ resume' : '⏸ pause' }}
-            </button>
+            <span class="panel-title">top attackers</span>
           </div>
-          <div class="tail-feed">
-            <div
-              v-for="a in tailFeed"
-              :key="a.id"
-              class="tail-line"
-            >
-              <span class="tail-time">{{ new Date(a.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) }}</span>
-              <span :class="['proto-pill', protoClass(a.protocol, a.message)]">{{ classifyProtocol(a.protocol, a.message) }}</span>
-              <span class="tail-ip">{{ a.address.split(':')[0] }}</span>
-              <span class="tail-loc">{{ a.country || '?' }}<span v-if="a.city"> · {{ a.city }}</span></span>
+          <div class="attackers-list">
+            <div v-for="(a, i) in topAttackers" :key="a.ip" class="attacker-row">
+              <span class="attacker-rank">{{ i + 1 }}</span>
+              <span class="attacker-ip-block mono">
+                <span class="attacker-ip">{{ a.ip }}</span>
+                <span class="attacker-loc">{{ a.country }}<span v-if="a.city"> · {{ a.city }}</span></span>
+              </span>
+              <span :class="['proto-pill', a.protocol]">{{ a.protocol }}</span>
+              <span class="attacker-count">{{ a.count }}x</span>
             </div>
-            <div v-if="!attempts.length" class="tail-empty">no data yet...</div>
+            <div v-if="!topAttackers.length" class="tail-empty">no data yet...</div>
           </div>
         </div>
 
@@ -485,7 +484,6 @@ const themes: { id: Theme; label: string }[] = [
         <!-- Chart -->
         <div class="glass-panel chart-panel">
           <div class="panel-titlebar">
-            <span class="dot red"/><span class="dot yellow"/><span class="dot green"/>
             <span class="panel-title">activity</span>
             <div class="range-toggle">
               <button :class="{ active: chartRange === '24h' }" @click="chartRange = '24h'">24h</button>
@@ -500,7 +498,6 @@ const themes: { id: Theme; label: string }[] = [
         <!-- Attempts table -->
         <div class="glass-panel table-panel">
           <div class="panel-titlebar">
-            <span class="dot red"/><span class="dot yellow"/><span class="dot green"/>
             <span class="panel-title">attempts</span>
             <div class="table-toolbar">
               <input
@@ -559,10 +556,8 @@ const themes: { id: Theme; label: string }[] = [
       <div v-if="showSettings" class="settings-overlay" @click.self="showSettings = false">
         <div class="settings-panel glass-panel">
           <div class="panel-titlebar">
-            <span class="dot red" @click="showSettings = false" style="cursor:pointer" title="close"/>
-            <span class="dot yellow"/>
-            <span class="dot green"/>
             <span class="panel-title">settings</span>
+            <button class="icon-btn" @click="showSettings = false" style="margin-left:auto" title="close">✕</button>
           </div>
 
           <section>
@@ -686,26 +681,12 @@ const themes: { id: Theme; label: string }[] = [
   gap: 0.5rem;
 }
 
-.wb-center {
+.wb-title {
   font-weight: 600;
   color: var(--text);
   letter-spacing: 0.05em;
   font-size: 0.8rem;
 }
-
-.ws-pill {
-  padding: 2px 10px;
-  border-radius: 4px;
-  color: var(--text-dim);
-  font-size: 0.7rem;
-  cursor: pointer;
-  transition: background 0.15s;
-}
-.ws-pill.active {
-  background: color-mix(in srgb, var(--accent) 20%, transparent);
-  color: var(--accent);
-}
-.ws-pill:hover { background: var(--overlay); }
 
 .status-dot {
   width: 7px; height: 7px;
@@ -746,6 +727,7 @@ main.layout {
   align-items: start;
 }
 
+
 @media (max-width: 900px) {
   main.layout { grid-template-columns: 1fr; }
 }
@@ -776,15 +758,6 @@ main.layout {
   font-size: 0.7rem;
   color: var(--text-dim);
 }
-
-.dot {
-  width: 10px; height: 10px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-.dot.red    { background: var(--red); }
-.dot.yellow { background: var(--yellow); }
-.dot.green  { background: var(--green); }
 
 .panel-title {
   flex: 1;
@@ -824,42 +797,33 @@ main.layout {
   letter-spacing: 0.08em;
 }
 
-/* ── Tail feed ──────────────────────────────────────────── */
-.tail-toggle {
-  margin-left: auto;
-  background: none;
-  border: none;
-  color: var(--text-dim);
-  font-size: 0.65rem;
-  cursor: pointer;
-  font-family: ui-monospace, monospace;
-  padding: 2px 6px;
-  border-radius: 3px;
-}
-.tail-toggle:hover { color: var(--accent); }
-
-.tail-feed {
-  padding: 0.5rem 0;
+/* ── Top attackers ──────────────────────────────────────── */
+.attackers-list {
+  padding: 0.4rem 0;
   font-size: 0.72rem;
   font-family: ui-monospace, monospace;
-  max-height: 220px;
+  max-height: 260px;
   overflow-y: auto;
 }
 
-.tail-line {
-  display: flex;
+.attacker-row {
+  display: grid;
+  grid-template-columns: 18px 1fr auto 32px;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.3rem 0.75rem;
+  gap: 0.4rem;
+  padding: 0.35rem 0.75rem;
   border-bottom: 1px solid color-mix(in srgb, var(--overlay) 30%, transparent);
+  overflow: hidden;
 }
-.tail-line:last-child { border-bottom: none; }
-.tail-line:hover { background: color-mix(in srgb, var(--overlay) 30%, transparent); }
+.attacker-row:last-child { border-bottom: none; }
+.attacker-row:hover { background: color-mix(in srgb, var(--overlay) 30%, transparent); }
 
-.tail-time { color: var(--text-dim); min-width: 70px; }
-.tail-ip   { color: var(--accent); flex: 1; }
-.tail-loc  { color: var(--text-dim); font-size: 0.65rem; }
-.tail-empty { padding: 1rem 0.75rem; color: var(--text-dim); }
+.attacker-rank  { color: var(--muted); font-size: 0.65rem; }
+.attacker-ip-block { overflow: hidden; }
+.attacker-ip    { color: var(--accent); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attacker-loc   { color: var(--text-dim); font-size: 0.6rem; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attacker-count { color: var(--red); font-weight: 600; text-align: right; font-size: 0.7rem; }
+.tail-empty     { padding: 1rem 0.75rem; color: var(--text-dim); }
 
 /* ── Chart panel ────────────────────────────────────────── */
 .range-toggle {

@@ -18,11 +18,31 @@ Currently postgres only runs init scripts on a fresh volume. Adding columns requ
 Replace with golang-migrate so schema changes can be applied to live databases without data loss.
 - https://github.com/golang-migrate/migrate
 
-### Cowrie integration (full fake Linux shell)
-Replace or supplement the current SSH honeypot with Cowrie.
-Attackers get a fake shell — records every command they type, files they download, tools they run.
-Far more valuable data than just the initial banner/credentials.
-- https://cowrie.readthedocs.io
+### Build a fake shell from scratch (don't use Cowrie)
+Build our own fake interactive shell in Go — not a wrapper around Cowrie.
+Attackers get a fake Linux prompt after login. We handle commands with a big switch,
+maintain a fake current directory, and respond believably enough to keep them engaged.
+
+Why build it ourselves: full control, deeper understanding, and something genuinely our own.
+
+**Phase 1 — basic shell**
+- Prompt: `root@ubuntu:~#`
+- Handle: `whoami`, `id`, `ls`, `pwd`, `cd`, `uname -a`, `cat`, `echo`, unknown commands → "command not found"
+- Fake filesystem stored as a Go map (path → content)
+
+**Phase 2 — honeyfiles**
+- Plant files with names that scream "valuable": `passwords.txt`, `aws_credentials`, `database_backup.sql`, `/etc/shadow`
+- Log every `cat` on these files as a high-value event
+- Canary tokens: embed fake AWS keys — if anyone tries to use them, AWS logs it and we get an alert
+
+**Phase 3 — session recording**
+- Every byte the attacker sends gets timestamped and written to a session log
+- Dashboard replay viewer: scrub through what an attacker typed in real time
+
+**Phase 4 — malware extraction**
+- Parse commands for URLs (`curl`, `wget`, `bash -c`)
+- Auto-fetch and store anything that looks like a payload
+- Flag in dashboard as "malware sample captured"
 
 ---
 
