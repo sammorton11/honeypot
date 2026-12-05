@@ -374,6 +374,10 @@ function updateClock() {
   clockStr.value = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 }
 
+// ── Responsive ───────────────────────────────────────────
+const isMobile = ref(window.innerWidth <= 768)
+function onResize() { isMobile.value = window.innerWidth <= 768 }
+
 // ── Keyboard ─────────────────────────────────────────────
 function onKeyDown(e: KeyboardEvent) {
   if (e.key === 'Escape') showSettings.value = false
@@ -384,6 +388,7 @@ onMounted(async () => {
   await fetchAttempts()
   updateClock()
   clockTimer = setInterval(updateClock, 10000)
+  window.addEventListener('resize', onResize)
   document.addEventListener('keydown', onKeyDown)
 
   // check if custom wallpaper is stored
@@ -397,6 +402,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   clearInterval(clockTimer)
+  window.removeEventListener('resize', onResize)
   document.removeEventListener('keydown', onKeyDown)
 })
 
@@ -525,7 +531,7 @@ const themes: { id: Theme; label: string }[] = [
             </div>
           </div>
           <!-- Desktop table -->
-          <div class="table-wrap desktop-table">
+          <div v-if="!isMobile" class="table-wrap">
             <table>
               <thead>
                 <tr>
@@ -564,7 +570,7 @@ const themes: { id: Theme; label: string }[] = [
           </div>
 
           <!-- Mobile cards -->
-          <div class="mobile-cards">
+          <div v-if="isMobile" class="mobile-cards">
             <div v-for="a in filteredAttempts" :key="a.id" class="attempt-card">
               <div class="card-header">
                 <span class="mono card-ip">{{ a.address.split(':')[0] }}</span>
@@ -765,18 +771,9 @@ main.layout {
   main.layout { grid-template-columns: 1fr; }
 }
 
-/* desktop: show table, hide cards */
-@media (min-width: 769px) {
-  .desktop-table { display: block; }
-  .mobile-cards  { display: none; }
-}
-
-/* mobile: hide table, show cards, tighten layout */
 @media (max-width: 768px) {
   .waybar        { padding: 0 0.75rem; }
   main.layout    { padding: 0.5rem; gap: 0.5rem; }
-  .desktop-table { display: none; }
-  .mobile-cards  { display: flex; }
   .table-toolbar { flex-wrap: wrap; gap: 0.4rem; }
   .filter-input  { width: 100%; }
 }
